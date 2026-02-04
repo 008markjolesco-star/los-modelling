@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>LoS Modelling Pro - Olesco & Posada Project</title>
+    
+    <!-- PWA / Mobile App Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="LoS Modelling">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1d4ed8">
+    
+    <!-- App Icon -->
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3448/3448555.png">
+    <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/3448/3448555.png">
+
+    <!-- Web Manifest -->
+    <link rel="manifest" href='data:application/manifest+json,{"name":"LoS Modelling Pro","short_name":"LoS Model","start_url":".","display":"standalone","background_color":"#ffffff","theme_color":"#1d4ed8","icons":[{"src":"https://cdn-icons-png.flaticon.com/512/3448/3448555.png","sizes":"512x512","type":"image/png"}]}'>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+        body { 
+            font-family: 'Inter', sans-serif; 
+            -webkit-tap-highlight-color: transparent; 
+            overscroll-behavior-y: contain;
+        }
+        canvas { touch-action: none; border-radius: 16px; transition: all 0.3s ease; }
+        .tab-active { border-bottom: 4px solid #3b82f6; color: #3b82f6; font-weight: 800; }
+        .math-font { font-family: 'Times New Roman', serif; font-style: italic; }
+        .step-card { border-left: 4px solid #3b82f6; }
+        .ratio-bar { transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+        .success-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .7; } }
+        
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        select { 
+            appearance: none; 
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233b82f6' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e"); 
+            background-repeat: no-repeat; 
+            background-position: right 0.75rem center; 
+            background-size: 1em; 
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen">
+
+    <div class="max-w-md mx-auto bg-white min-h-screen shadow-2xl flex flex-col border-x border-slate-200">
+        <!-- Header -->
+        <header class="bg-gradient-to-r from-blue-700 to-blue-500 p-6 text-white shadow-lg pt-10">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h1 class="text-2xl font-black italic tracking-tighter uppercase leading-none">LoS Modelling</h1>
+                    <p class="text-[9px] opacity-80 font-bold uppercase tracking-[0.2em] mt-1">Full Triangle Mastery Mode</p>
+                </div>
+                <button onclick="shareApp()" class="bg-white/20 p-2 rounded-full hover:bg-white/30 active:scale-90 transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                    </svg>
+                </button>
+            </div>
+        </header>
+        <!-- Navigation Tabs -->
+        <div class="flex border-b bg-white sticky top-0 z-20">
+            <button id="teacherTab" class="flex-1 py-4 text-[10px] tracking-[0.2em] font-black tab-active" onclick="setMode('teacher')">TEACHER</button>
+            <button id="studentTab" class="flex-1 py-4 text-[10px] tracking-[0.2em] font-black text-slate-400" onclick="setMode('student')">STUDENT</button>
+        </div>
+
+        <!-- Scrollable Main Content -->
+        <div class="p-5 flex-1 overflow-y-auto pb-24">
+            
+            <!-- Canvas visualization -->
+            <div class="relative mb-6">
+                <div class="bg-slate-900 rounded-2xl p-1 shadow-2xl overflow-hidden">
+                    <canvas id="triCanvas" class="w-full h-80 bg-slate-50"></canvas>
+                </div>
+                
+                <!-- Ratio Balance Meter -->
+                <div id="ratioMeter" class="mt-4 p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+                    <h4 class="text-[9px] font-black text-slate-400 uppercase tracking-widest flex justify-between">
+                        Law of Sines Ratio Balance 
+                        <span id="ratioStatus" class="text-blue-500 font-bold italic lowercase not-italic">Calculating...</span>
+                    </h4>
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-3">
+                            <span id="labelRatio1" class="text-[10px] font-bold text-slate-500 w-20 math-font text-right tracking-tight italic">Reference</span>
+                            <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
+                                <div id="ratioBar1" class="ratio-bar h-full bg-slate-400 w-0"></div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span id="labelRatio2" class="text-[10px] font-bold text-blue-500 w-20 math-font text-right tracking-tight italic">Your Answer</span>
+                            <div class="flex-1 h-2 bg-blue-100 rounded-full overflow-hidden">
+                                <div id="ratioBar2" class="ratio-bar h-full bg-blue-500 w-0"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="feedback" class="absolute -bottom-3 left-4 right-4 p-4 rounded-xl bg-white shadow-xl text-xs font-bold hidden border-2 transition-all z-10"></div>
+            </div>
+
+            <!-- Contextual Dashboard -->
+            <div id="inputs" class="space-y-6">
+                
+                <!-- Teacher View: Problem Setup -->
+                <div id="teacherView" class="space-y-4">
+                    <div class="flex items-center gap-2">
+                        <div class="w-2 h-6 bg-blue-600 rounded-full"></div>
+                        <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-tight">Teacher Configuration</h3>
+                    </div>
+
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                        <label class="text-[9px] text-slate-400 font-black uppercase mb-2 block tracking-widest">Problem Scenario</label>
+                        <select id="scenarioSelect" class="w-full bg-white border-2 border-slate-200 rounded-xl p-3 text-sm font-bold text-blue-700 outline-none focus:border-blue-500 transition-all" onchange="handleScenarioChange()">
+                            <option value="ASA">ASA/AAS: Given 2 Angles, 1 Side</option>
+                            <option value="SSA">SSA: Given 2 Sides, 1 Angle</option>
+                        </select>
+                    </div>
+                    
+                    <div class="grid grid-cols-3 gap-3" id="teacherInputs"></div>
+                    
+                    <button onclick="randomizeProblem()" class="w-full py-4 rounded-2xl text-[9px] font-black uppercase tracking-[0.2em] bg-white border-2 border-slate-200 text-slate-500 hover:bg-slate-50">Generate Random Problem</button>
+                </div>
+
+                <!-- Student View: Full Solving -->
+                <div id="studentView" class="hidden space-y-6">
+                    <div class="bg-gradient-to-br from-blue-50 to-indigo-50 p-5 rounded-2xl border-2 border-blue-100 shadow-sm relative overflow-hidden">
+                        <div class="absolute -right-4 -top-4 w-12 h-12 bg-blue-200 rounded-full opacity-30"></div>
+                        <h3 class="text-[10px] font-black text-blue-800 uppercase mb-2 tracking-widest text-center">Current Challenge</h3>
+                        <p id="challengeText" class="text-sm text-slate-700 leading-relaxed font-semibold text-center"></p>
+                    </div>
+
+<div class="space-y-4">
+                        <div class="flex justify-between items-center px-1">
+                            <h3 class="text-sm font-extrabold text-slate-800 uppercase tracking-tight italic">Solve All Unknowns</h3>
+                            <button onclick="toggleHint()" class="text-[9px] bg-amber-100 text-amber-700 px-3 py-1.5 rounded-lg font-black hover:bg-amber-200 uppercase">Strategy</button>
+                        </div>
+
+                        <div id="hintBox" class="hidden p-4 bg-amber-50 border-2 border-amber-100 rounded-2xl text-[12px] text-amber-900 leading-relaxed italic mb-4">
+                            <span id="hintContent"></span>
+                        </div>
+
+                        <div id="studentInputGrid" class="grid grid-cols-1 gap-4 bg-white p-2 rounded-2xl">
+                            <!-- Dynamic unknown inputs -->
+                        </div>
+
+                        <button onclick="checkAnswer()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-2xl font-black shadow-lg shadow-blue-200 active:scale-95 transition-all text-sm uppercase tracking-[0.2em] mt-2">Verify My Solution</button>
+                    </div>
+
+                    <!-- Steps display -->
+                    <div id="solutionView" class="hidden space-y-4 pb-12">
+                        <div class="flex items-center gap-4">
+                            <div class="h-px flex-1 bg-slate-200"></div>
+                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Mathematical Proof</span>
+                            <div class="h-px flex-1 bg-slate-200"></div>
+                        </div>
+                        <div id="stepsContainer" class="space-y-3"></div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <footer class="p-8 bg-slate-50 border-t mt-auto">
+            <div class="text-center space-y-3">
+                <p class="text-[14px] text-slate-800 font-extrabold tracking-tight">Olesco & Posada Project</p>
+                <div class="flex justify-center items-center gap-2">
+                    <div class="h-px w-4 bg-blue-200"></div>
+                    <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest leading-tight">Project in Technology for <br>Teaching & Learning 2</p>
+                    <div class="h-px w-4 bg-blue-200"></div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('triCanvas');
+        const ctx = canvas.getContext('2d');
+        const feedback = document.getElementById('feedback');
+        const hintBox = document.getElementById('hintBox');
+        const solutionView = document.getElementById('solutionView');
+        const tInputsContainer = document.getElementById('teacherInputs');
+        const scenarioSelect = document.getElementById('scenarioSelect');
+        const studentInputGrid = document.getElementById('studentInputGrid');
+        const ratioBar1 = document.getElementById('ratioBar1');
+        const ratioBar2 = document.getElementById('ratioBar2');
+        const labelRatio1 = document.getElementById('labelRatio1');
+        const labelRatio2 = document.getElementById('labelRatio2');
+        const ratioStatus = document.getElementById('ratioStatus');
+
+        let currentMode = 'teacher';
+        let showResult = false;
+        let triangleData = {
+            scenario: 'ASA',
+            val1: 110, val2: 30, val3: 5,
+            results: {}, 
+            studentInputs: {} 
+        };
+
+        // Sharing Functionality
+        async function shareApp() {
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: 'LoS Modelling Pro',
+                        text: 'Master the Law of Sines with our project app!',
+                        url: window.location.href
+                    });
+                } catch (err) {}
+            } else {
+                const el = document.createElement('textarea');
+                el.value = window.location.href;
+                document.body.appendChild(el);
+                el.select();
+                document.execCommand('copy');
+                document.body.removeChild(el);
+                alert('App link copied to clipboard!');
+            }
+        }
+
+        function handleScenarioChange() {
+            triangleData.scenario = scenarioSelect.value;
+            showResult = false;
+            feedback.classList.add('hidden');
+            solutionView.classList.add('hidden');
+
+            if (triangleData.scenario === 'ASA') {
+                tInputsContainer.innerHTML = `
+                    <div><label class="text-[9px] text-slate-400 font-black uppercase mb-1 block">∠A (°)</label><input type="number" id="tVal1" value="110" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm font-bold outline-none t-input focus:border-blue-500"></div>
+                    <div><label class="text-[9px] text-slate-400 font-black uppercase mb-1 block">∠C (°)</label><input type="number" id="tVal2" value="30" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm font-bold outline-none t-input focus:border-blue-500"></div>
+                    <div><label class="text-[9px] text-slate-400 font-black uppercase mb-1 block">Side b</label><input type="number" id="tVal3" value="5" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm font-bold outline-none t-input focus:border-blue-500"></div>
+                `;
+            } else {
+                tInputsContainer.innerHTML = `
+                    <div><label class="text-[9px] text-slate-400 font-black uppercase mb-1 block">Side a</label><input type="number" id="tVal1" value="4" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm font-bold outline-none t-input focus:border-blue-500"></div>
+                    <div><label class="text-[9px] text-slate-400 font-black uppercase mb-1 block">Side b</label><input type="number" id="tVal2" value="5" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm font-bold outline-none t-input focus:border-blue-500"></div>
+                    <div><label class="text-[9px] text-slate-400 font-black uppercase mb-1 block">∠A (°)</label><input type="number" id="tVal3" value="30" class="w-full border-2 border-slate-100 p-3 rounded-xl text-sm font-bold outline-none t-input focus:border-blue-500"></div>
+                `;
+            }
+            document.querySelectorAll('.t-input').forEach(el => el.addEventListener('input', draw));
+            updateStudentInputs();
+            draw();
+        }
+
+        function updateStudentInputs() {
+            if (triangleData.scenario === 'ASA') {
+                studentInputGrid.innerHTML = `
+                    <div class="flex items-center gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-100"><span class="text-[10px] font-black text-slate-400 w-12 uppercase italic">∠B</span><input type="number" id="sInput1" placeholder="0.0" class="flex-1 bg-white border-2 border-slate-200 p-2.5 rounded-xl font-bold"></div>
+                    <div class="flex items-center gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-100"><span class="text-[10px] font-black text-slate-400 w-12 uppercase italic">Side a</span><input type="number" id="sInput2" placeholder="0.00" class="flex-1 bg-white border-2 border-slate-200 p-2.5 rounded-xl font-bold"></div>
+                    <div class="flex items-center gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-100"><span class="text-[10px] font-black text-slate-400 w-12 uppercase italic">Side c</span><input type="number" id="sInput3" placeholder="0.00" class="flex-1 bg-white border-2 border-slate-200 p-2.5 rounded-xl font-bold"></div>
+                `;
+            } else {
+                studentInputGrid.innerHTML = `
+                    <div class="flex items-center gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-100"><span class="text-[10px] font-black text-slate-400 w-12 uppercase italic">∠B</span><input type="number" id="sInput1" placeholder="0.00" class="flex-1 bg-white border-2 border-slate-200 p-2.5 rounded-xl font-bold"></div>
+                    <div class="flex items-center gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-100"><span class="text-[10px] font-black text-slate-400 w-12 uppercase italic">∠C</span><input type="number" id="sInput2" placeholder="0.0" class="flex-1 bg-white border-2 border-slate-200 p-2.5 rounded-xl font-bold"></div>
+                    <div class="flex items-center gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-100"><span class="text-[10px] font-black text-slate-400 w-12 uppercase italic">Side c</span><input type="number" id="sInput3" placeholder="0.00" class="flex-1 bg-white border-2 border-slate-200 p-2.5 rounded-xl font-bold"></div>
+                `;
+            }
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('teacherTab').className = `flex-1 py-4 text-[10px] tracking-[0.2em] font-black transition-all ${mode === 'teacher' ? 'tab-active' : 'text-slate-400'}`;
+            document.getElementById('studentTab').className = `flex-1 py-4 text-[10px] tracking-[0.2em] font-black transition-all ${mode === 'student' ? 'tab-active' : 'text-slate-400'}`;
+            document.getElementById('teacherView').classList.toggle('hidden', mode !== 'teacher');
+            document.getElementById('studentView').classList.toggle('hidden', mode !== 'student');
+            feedback.classList.add('hidden');
+            solutionView.classList.add('hidden');
+            showResult = false;
+            if (mode === 'student') updateChallenge();
+            draw();
+        }
+
+function updateChallenge() {
+            const v1 = parseFloat(document.getElementById('tVal1').value);
+            const v2 = parseFloat(document.getElementById('tVal2').value);
+            const v3 = parseFloat(document.getElementById('tVal3').value);
+            
+            if (triangleData.scenario === 'ASA') {
+                document.getElementById('challengeText').innerHTML = `GIVEN: ∠A = ${v1}°, ∠C = ${v2}°, and side b = ${v3}cm. <br><span class='text-blue-500 uppercase text-[10px] tracking-tight'>Solve for the whole triangle.</span>`;
+                document.getElementById('hintContent').innerHTML = `1. Find ∠B using the 180° rule.<br>2. Use Law of Sines: <span class="math-font">a/sin(A) = b/sin(B) = c/sin(C)</span>`;
+            } else {
+                document.getElementById('challengeText').innerHTML = `GIVEN: side a = ${v1}cm, side b = ${v2}cm, and ∠A = ${v3}°. <br><span class='text-blue-500 uppercase text-[10px] tracking-tight'>Solve for both missing angles and the base side.</span>`;
+                document.getElementById('hintContent').innerHTML = `1. Solve for ∠B using sin(B)/b = sin(A)/a.<br>2. ∠C = 180 - (A+B).<br>3. c/sin(C) = a/sin(A).`;
+            }
+        }
+
+        function checkAnswer() {
+            triangleData.studentInputs = {
+                val1: parseFloat(document.getElementById('sInput1').value) || 0,
+                val2: parseFloat(document.getElementById('sInput2').value) || 0,
+                val3: parseFloat(document.getElementById('sInput3').value) || 0
+            };
+            showResult = true;
+            generateSolution();
+            draw();
+        }
+
+        function generateSolution() {
+            const v1 = parseFloat(document.getElementById('tVal1').value);
+            const v2 = parseFloat(document.getElementById('tVal2').value);
+            const v3 = parseFloat(document.getElementById('tVal3').value);
+            const container = document.getElementById('stepsContainer');
+            container.innerHTML = "";
+
+            if (triangleData.scenario === 'ASA') {
+                const angB = 180 - (v1 + v2);
+                const sideA = (v3 * Math.sin(v1 * Math.PI / 180)) / Math.sin(angB * Math.PI / 180);
+                const sideC = (v3 * Math.sin(v2 * Math.PI / 180)) / Math.sin(angB * Math.PI / 180);
+                triangleData.results = { angB, sideA, sideC };
+                container.innerHTML = createStepCard(1, "The Third Angle", `∠B = 180° - (${v1}° + ${v2}°) = <b>${angB}°</b>`) +
+                                    createStepCard(2, "Ratio for Side a", `a = (${v3} × sin(${v1}°)) / sin(${angB}°) ≈ <b>${sideA.toFixed(2)}</b>`) +
+                                    createStepCard(3, "Ratio for Side c", `c = (${v3} × sin(${v2}°)) / sin(${angB}°) ≈ <b>${sideC.toFixed(2)}</b>`);
+            } else {
+                const sinB = (v2 * Math.sin(v3 * Math.PI / 180)) / v1;
+                const radB = Math.asin(sinB);
+                const angB = radB * 180 / Math.PI;
+                const angC = 180 - (v3 + angB);
+                const sideC = (v1 * Math.sin(angC * Math.PI / 180)) / Math.sin(v3 * Math.PI / 180);
+                triangleData.results = { angB, angC, sideC };
+                container.innerHTML = createStepCard(1, "Sine of ∠B", `sin(B) = (${v2} × sin(${v3}°)) / ${v1} ≈ ${sinB.toFixed(4)}<br>∠B = sin⁻¹(${sinB.toFixed(4)}) ≈ <b>${angB.toFixed(2)}°</b>`) +
+                                    createStepCard(2, "The Final Angle", `∠C = 180° - (${v3}° + ${angB.toFixed(2)}°) ≈ <b>${angC.toFixed(2)}°</b>`) +
+                                    createStepCard(3, "The Base Length", `c = (${v1} × sin(${angC.toFixed(2)}°)) / sin(${v3}°) ≈ <b>${sideC.toFixed(2)}</b>`);
+            }
+            solutionView.classList.remove('hidden');
+            
+            const checks = [
+                Math.abs(triangleData.studentInputs.val1 - triangleData.results.angB) < 0.5,
+                Math.abs(triangleData.studentInputs.val2 - (triangleData.scenario === 'ASA' ? triangleData.results.sideA : triangleData.results.angC)) < 0.5,
+                Math.abs(triangleData.studentInputs.val3 - triangleData.results.sideC) < 0.5
+            ];
+            const correctCount = checks.filter(Boolean).length;
+
+            feedback.classList.remove('hidden');
+            if (correctCount === 3) {
+                feedback.innerText = "✨ PERFECT! The Law of Sines is fully mastered.";
+                feedback.className = "absolute -bottom-3 left-4 right-4 p-4 rounded-xl bg-white shadow-xl text-xs font-bold border-2 border-emerald-500 text-emerald-700 animate-pulse";
+            } else {
+                feedback.innerText = `⚠️ CHECK WORK: ${correctCount}/3 items correct. Review the proof below.`;
+                feedback.className = "absolute -bottom-3 left-4 right-4 p-4 rounded-xl bg-white shadow-xl text-xs font-bold border-2 border-amber-500 text-amber-700";
+            }
+        }
+
+function createStepCard(num, title, content) {
+            return `<div class="step-card bg-slate-50 border-blue-500 p-4 rounded-r-2xl shadow-sm"><p class="text-[8px] font-black text-blue-600 uppercase mb-1 tracking-widest">Step ${num}: ${title}</p><p class="text-sm text-slate-700 leading-relaxed">${content}</p></div>`;
+        }
+
+        function draw() {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            const v1 = parseFloat(document.getElementById('tVal1')?.value) || 0;
+            const v2 = parseFloat(document.getElementById('tVal2')?.value) || 0;
+            const v3 = parseFloat(document.getElementById('tVal3')?.value) || 0;
+
+            if (triangleData.scenario === 'ASA') drawASA(v1, v2, v3, rect);
+            else drawSSA(v1, v2, v3, rect);
+        }
+
+        function drawASA(angA, angC, sideB, rect) {
+            const angB = 180 - (angA + angC);
+            if (angB <= 0) return displayError("Sum of angles ≥ 180°");
+            const radA = angA * Math.PI/180, radC = angC * Math.PI/180, radB = angB * Math.PI/180;
+            const targetC = (sideB * Math.sin(radC)) / Math.sin(radB);
+            const scale = Math.min(rect.width / (sideB + 4), rect.height / 6) * 0.9;
+            const ox = (rect.width - (sideB * scale)) / 2, oy = rect.height * 0.75;
+
+            ctx.beginPath(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4;
+            ctx.moveTo(ox, oy); ctx.lineTo(ox + sideB * scale, oy); ctx.stroke();
+            drawVertex(ox, oy, 'A'); drawVertex(ox + sideB * scale, oy, 'C');
+
+            const tx = ox + Math.cos(radA) * (targetC * scale), ty = oy - Math.sin(radA) * (targetC * scale);
+            ctx.beginPath(); ctx.setLineDash([8, 4]); ctx.strokeStyle = '#cbd5e1';
+            ctx.moveTo(ox, oy); ctx.lineTo(tx, ty); ctx.lineTo(ox + sideB * scale, oy); ctx.stroke(); ctx.setLineDash([]);
+
+            const k = sideB / Math.sin(radB);
+            let uK = k; 
+            labelRatio1.innerText = "b / sin(B)";
+            if (showResult && currentMode === 'student') {
+                const sX = ox + Math.cos(radA) * (triangleData.studentInputs.val3 * scale), sY = oy - Math.sin(radA) * (triangleData.studentInputs.val3 * scale);
+                const diff = Math.abs(triangleData.studentInputs.val3 - targetC);
+                const color = diff < 0.1 ? '#10b981' : (triangleData.studentInputs.val3 > targetC ? '#ef4444' : '#3b82f6');
+                ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 5; ctx.moveTo(ox, oy); ctx.lineTo(sX, sY); ctx.stroke();
+                uK = triangleData.studentInputs.val3 / Math.sin(radC);
+                labelRatio2.innerText = "c / sin(C)";
+            }
+            updateRatioMeter(k, uK);
+        }
+
+        function drawSSA(sideA, sideB, angA, rect) {
+            const radA = angA * Math.PI/180, h = sideB * Math.sin(radA);
+            if (sideA < h) return displayError("Side 'a' too short!");
+            const sinB = (sideB * Math.sin(radA)) / sideA, radB = Math.asin(sinB), angB = radB * 180/Math.PI;
+            const angC = 180 - (angA + angB), sideC = (sideA * Math.sin(angC * Math.PI/180)) / Math.sin(radA);
+            const scale = Math.min(rect.width / (sideB + 4), rect.height / 6) * 0.9;
+            const ox = (rect.width - (sideB * scale)) / 2, oy = rect.height * 0.75;
+
+            ctx.beginPath(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4;
+            ctx.moveTo(ox + sideB * scale, oy); ctx.lineTo(ox, oy); ctx.stroke();
+            drawVertex(ox, oy, 'C'); drawVertex(ox + sideB * scale, oy, 'A');
+
+            const tx = ox + sideB * scale + Math.cos(Math.PI - radA) * (sideC * scale), ty = oy - Math.sin(Math.PI - radA) * (sideC * scale);
+            ctx.beginPath(); ctx.setLineDash([8, 4]); ctx.strokeStyle = '#cbd5e1';
+            ctx.moveTo(ox, oy); ctx.lineTo(tx, ty); ctx.lineTo(ox + sideB * scale, oy); ctx.stroke(); ctx.setLineDash([]);
+
+            const k = sideA / Math.sin(radA);
+            let uK = k;
+            labelRatio1.innerText = "a / sin(A)";
+            if (showResult && currentMode === 'student') {
+                const diff = Math.abs(triangleData.studentInputs.val3 - sideC);
+                const color = diff < 0.1 ? '#10b981' : (triangleData.studentInputs.val3 > sideC ? '#ef4444' : '#3b82f6');
+                ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 5; ctx.moveTo(ox, oy); ctx.lineTo(tx, ty); ctx.stroke();
+                uK = sideB / Math.sin(triangleData.studentInputs.val1 * Math.PI / 180);
+                labelRatio2.innerText = "b / sin(B)";
+            }
+            updateRatioMeter(k, uK);
+        }
+
+        function updateRatioMeter(target, current) {
+            const max = Math.max(target, current, 1) * 1.2;
+            ratioBar1.style.width = (target / max * 100) + '%';
+            if (current > 0 && showResult) {
+                ratioBar2.style.width = (current / max * 100) + '%';
+                const diff = Math.abs(target - current);
+                if (diff < 0.1) {
+                    ratioStatus.innerText = "balanced ✓";
+                    ratioStatus.className = "text-emerald-500 font-bold";
+                    ratioBar2.style.backgroundColor = '#10b981';
+                } else {
+                    ratioStatus.innerText = "unbalanced ⚠";
+                    ratioStatus.className = "text-amber-500 font-bold";
+                    ratioBar2.style.backgroundColor = '#3b82f6';
+                }
+            } else {
+                ratioBar2.style.width = '0%';
+                ratioStatus.innerText = "waiting...";
+                ratioStatus.className = "text-slate-400";
+            }
+        }
+
+        function drawVertex(x, y, label) {
+            ctx.fillStyle = '#1e293b'; ctx.font = 'bold 12px Inter';
+            ctx.fillText(label, label === 'A' ? x + 5 : x - 15, y + 5);
+        }
+
+        function displayError(msg) {
+            ctx.fillStyle = "#ef4444"; ctx.font = "bold 12px Inter"; ctx.textAlign = "center";
+            ctx.fillText(msg, canvas.width/(2*devicePixelRatio), canvas.height/(2*devicePixelRatio));
+        }
+
+        function toggleHint() { hintBox.classList.toggle('hidden'); }
+        
+        function randomizeProblem() {
+            if (triangleData.scenario === 'ASA') {
+                document.getElementById('tVal1').value = Math.floor(Math.random() * 50) + 40;
+                document.getElementById('tVal2').value = Math.floor(Math.random() * 40) + 20;
+                document.getElementById('tVal3').value = (Math.random() * 5 + 3).toFixed(1);
+            } else {
+                document.getElementById('tVal1').value = (Math.random() * 3 + 4).toFixed(1);
+                document.getElementById('tVal2').value = (Math.random() * 2 + 5).toFixed(1);
+                document.getElementById('tVal3').value = Math.floor(Math.random() * 30) + 25;
+            }
+            draw();
+        }
+
+        window.onload = () => { handleScenarioChange(); window.addEventListener('resize', draw); };
+    </script>
+</body>
+</html>
